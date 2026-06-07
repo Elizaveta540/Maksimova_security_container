@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Контейнер безопасности СберБанк Онлайн</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        .result-box { padding: 15px; border-radius: 8px; }
+        .safe { background-color: #d4edda; border: 1px solid #c3e6cb; }
+        .danger { background-color: #f8d7da; border: 1px solid #f5c6cb; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2 class="mt-3">Контейнер безопасности СберБанк Онлайн</h2>
+    <p class="text-muted">Защита от атак через URL (Path Traversal)</p>
+    <hr>
+
+    <div class="alert alert-info">
+        <strong>О работе контейнера:</strong> Контейнер проверяет URL-параметры на наличие опасных конструкций и блокирует подозрительные запросы.
+    </div>
+
+    <!-- Параметры моделирования -->
+    <div class="card mt-3">
+        <div class="card-header bg-primary text-white">Параметры моделирования</div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-4"><label>Запросов в час:</label> <input type="number" id="V" class="form-control" value="20000"></div>
+                <div class="col-md-4"><label>Часов:</label> <input type="number" id="T" class="form-control" value="24"></div>
+                <div class="col-md-4"><label>Риск угрозы:</label> <input type="number" id="R" class="form-control" step="0.01" value="0.25"></div>
+            </div>
+            <div class="row mt-2">
+                <div class="col-md-3"><label>Скорость обучения (α):</label> <input type="number" id="alpha" class="form-control" step="0.01" value="0.3"></div>
+                <div class="col-md-3"><label>Начальный риск:</label> <input type="number" id="Rinit" class="form-control" step="0.01" value="0.20"></div>
+                <div class="col-md-3"><label>Базовый риск:</label> <input type="number" id="Rbase" class="form-control" step="0.01" value="0.03"></div>
+                <div class="col-md-3"><label>Эффективность защиты:</label> <input type="number" id="E" class="form-control" step="0.01" value="0.95"></div>
+            </div>
+            <button class="btn btn-primary mt-3" onclick="calculate()">Обновить графики</button>
+        </div>
+    </div>
+
+    <!-- Статистика -->
+    <div class="row mt-3 text-center">
+        <div class="col-md-4"><div class="alert alert-warning">Опасных запросов (сутки без защиты): <b id="total_dangerous">0</b></div></div>
+        <div class="col-md-4"><div class="alert alert-success">Прорвалось (через обученную систему): <b id="total_passed">0</b></div></div>
+        <div class="col-md-4"><div class="alert alert-danger">Заблокировано (обученной системой): <b id="total_blocked">0</b></div></div>
+    </div>
+    <div class="text-center mb-3"><span id="efficiency" class="badge bg-success p-2 fs-5">Эффективность: 0%</span></div>
+
+    <!-- Графики -->
+    <div class="row">
+        <div class="col-md-6"><canvas id="chart1"></canvas><p class="text-center">Способ 1: Уменьшение остатка запросов</p></div>
+        <div class="col-md-6"><canvas id="chart2"></canvas><p class="text-center">Способ 2: Уменьшение опасных запросов (обучение)</p></div>
+    </div>
+    <div class="row">
+        <div class="col-md-6"><canvas id="chart3"></canvas><p class="text-center">Способ 1: Заблокировано по часам</p></div>
+        <div class="col-md-6"><canvas id="chart4"></canvas><p class="text-center">Способ 2: Прорвалось vs Заблокировано</p></div>
+    </div>
+
+    <!-- Проверка URL -->
+    <div class="card mt-3 mb-5">
+        <div class="card-header bg-success text-white">Проверка URL на опасность</div>
+        <div class="card-body">
+            <input type="text" id="urlInput" class="form-control" placeholder="Введите URL, например: ../../../etc/passwd или statement.pdf">
+            <button class="btn btn-primary mt-2" onclick="checkUrl()">Проверить</button>
+            <div id="resultContainer" class="result-box mt-3" style="display:none;"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let chart1, chart2, chart3, chart4;
+
+    function calculate() {
+        let V = parseFloat(document.getElementById('V').value);
+        let T = parseFloat(document.getElementById('T').value);
+        let R = parseFloat(document.getElementById('R').value);
+        let alpha = parseFloat(document.getElementById('alpha').value);
+        let Rinit = parseFloat(document.getElementById('Rinit').value);
+        let Rbase = parseFloat(document.getElementById('Rbase').value);
+        let E = parseFloat(document.getElementById('E').value);
+
+        let total_dangerous = V * T * R;
+        let hours = [...Array(T).keys()].map(i => i+1);
+
+        // Способ 1 (линейный)
+        let remaining = [];
+        let remaining_sum = V * T;
+        for (let i = 0; i < T; i++) {
+            remaining_sum -= V * R;
+            remaining.push(remaining_sum);
+        }
+
+        // Способ 2 (обучение)
+        let passed = [];
+        let total_passed = 0;
+        for (let i = 0; i < T; i++) {
+            let risk = Rbase + (Rinit - Rbase) * Math.pow(1 - alpha, i);
+            let p = V * risk;
+            passed.push(p);
+            total_passed += p;
+        }
+        let total_blocked = total_dangerous - total_passed;
+        let efficiency = (1 - total_passed / total_dangerous) * 100;
+
+        document.getElementById('total_dangerous').innerText = Math.round(total_dangerous);
+        document.getElementById('total_passed').innerText = Math.round(total_passed);
+        document.getElementById('total_blocked').innerText = Math.round(total_blocked);
+        document.getElementById('efficiency').innerHTML = `Эффективность: ${efficiency.toFixed(1)}%`;
+
+        if (chart1) chart1.destroy();
+        chart1 = new Chart(document.getElementById('chart1'), {
+            type: 'line', data: { labels: hours, datasets: [{ label: 'Остаток запросов', data: remaining, borderColor: 'blue', fill: true }] }
+        });
+        if (chart2) chart2.destroy();
+        chart2 = new Chart(document.getElementById('chart2'), {
+            type: 'line', data: { labels: hours, datasets: [{ label: 'Прорвалось', data: passed, borderColor: 'red', fill: true }] }
+        });
+        if (chart3) chart3.destroy();
+        chart3 = new Chart(document.getElementById('chart3'), {
+            type: 'bar', data: { labels: hours, datasets: [{ label: 'Заблокировано за час', data: Array(T).fill(V * R * E), backgroundColor: 'green' }] }
+        });
+        if (chart4) chart4.destroy();
+        chart4 = new Chart(document.getElementById('chart4'), {
+            type: 'bar', data: { labels: hours, datasets: [{ label: 'Прорвалось', data: passed, backgroundColor: 'orange' }, { label: 'Заблокировано', data: Array(T).fill(V*R).map((v,i)=>v-passed[i]), backgroundColor: 'green' }] }
+        });
+    }
+
+    function isDangerous(url) {
+        if (!url) return false;
+        let patterns = ["../", "..\\", "/etc/passwd", "/etc/shadow", "%2e%2e%2f", "%252e%252e%252f", "%00"];
+        let lower = url.toLowerCase();
+        for (let p of patterns) {
+            if (lower.includes(p.toLowerCase())) return true;
+        }
+        return false;
+    }
+
+    function checkUrl() {
+        let url = document.getElementById('urlInput').value;
+        let resultDiv = document.getElementById('resultContainer');
+        if (!url) {
+            alert('Введите URL');
+            return;
+        }
+        let blocked = isDangerous(url);
+        resultDiv.style.display = 'block';
+        resultDiv.className = blocked ? 'result-box danger' : 'result-box safe';
+        resultDiv.innerHTML = `<p><strong>Запрос:</strong> <code>${escapeHtml(url)}</code></p>
+                               <p><strong>Статус:</strong> ${blocked ? '<span class="badge bg-danger">ЗАБЛОКИРОВАНО</span>' : '<span class="badge bg-success">ПРОПУЩЕНО</span>'}</p>
+                               ${blocked ? '<p><strong>Причина:</strong> Обнаружена опасная конструкция Path Traversal</p>' : ''}`;
+    }
+
+    function escapeHtml(str) {
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    calculate();
+    document.getElementById('urlInput').addEventListener('keypress', e => { if (e.key === 'Enter') checkUrl(); });
+</script>
+</body>
+</html>

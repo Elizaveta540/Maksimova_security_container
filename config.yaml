@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: security-container-pod
+  labels:
+    app: security-container
+spec:
+  containers:
+  - name: nginx
+    image: my-nginx:latest
+    imagePullPolicy: Never
+    ports:
+    - containerPort: 80
+  - name: app
+    image: security-app:latest
+    imagePullPolicy: Never
+    ports:
+    - containerPort: 5000

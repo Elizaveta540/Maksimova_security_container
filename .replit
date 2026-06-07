@@ -1,19 +1,30 @@
-run = ["python", "manage.py", "runserver", "0.0.0.0:3000"]
-entrypoint = "manage.py"
+# БЛОК 1: Команда запуска и версия Python
+run = ["python -m http.server 8000"]
+entrypoint = "index.html"
 modules = ["python-3.10:v18-20230807-322e88b"]
 
+# БЛОК 2: Скрытые папки
 hidden = [".pythonlibs"]
 
+# БЛОК 3: Системные зависимости (Nix-пакеты)
 [nix]
 channel = "stable-24_05"
+packages = ["cairo", "ffmpeg-full", "freetype", "ghostscript", "glibcLocales", "gobject-introspection", "gtk3", "pkg-config", "qhull", "tcl", "tk"]
 
+# БЛОК 4: Настройки юнит-тестирования
 [unitTest]
 language = "python3"
 
+# БЛОК 5: Настройки развёртывания (деплоя)
 [deployment]
-run = ["python", "manage.py", "runserver", "0.0.0.0:3000"]
+run = ["python -m http.server 8000"]
 deploymentTarget = "gce"
 
+# БЛОК 6: Проброс портов
 [[ports]]
-localPort = 3000
+localPort = 8000
 externalPort = 80
+
+# БЛОК 7: Настройка Replit Agent
+[agent]
+expertMode = true

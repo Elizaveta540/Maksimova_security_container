@@ -1,0 +1,20 @@
+version: '3.8'
+services:
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - app
+    networks:
+      - my_network
+  app:
+    build: .
+    ports:
+      - "5000:5000"
+    networks:
+      - my_network
+networks:
+  my_network:
